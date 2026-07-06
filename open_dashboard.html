@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartFinance AI – Personal Assistant</title>
+  
+  <!-- Tailwind CSS & Google Fonts -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brandBlue: '#3b82f6',
+            brandGreen: '#10b981',
+          },
+          fontFamily: {
+            sans: ['Outfit', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;855&display=swap" rel="stylesheet">
+  
+  <!-- React, Chart.js, and Babel -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: 'Outfit', sans-serif;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+    }
+    .dark .glass-panel {
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    @keyframes pulse-gentle {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(0.98); }
+    }
+    .pulse-animation {
+      animation: pulse-gentle 3s infinite ease-in-out;
+    }
+    @media print {
+      .print-hidden {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100 min-h-screen">
+  
+  <div id="root"></div>
+
+  <!-- React code starts here -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+    const API_URL = 'http://127.0.0.1:8000';
+
+    // SVG Icons
+    const Icons = {
+      Dashboard: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>,
+      Transactions: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>,
+      Budgets: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>,
+      Savings: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>,
+      Bills: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>,
+      Reports: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>,
+      Chat: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>,
+      Profile: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>,
+      Sun: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m0-12.728l.707.707m12.728 12.728l.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z" /></svg>,
+      Moon: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>,
+      Bell: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>,
+      LogOut: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>,
+      Plus: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" /></svg>,
+      Trash: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>,
+      Sparkles: () => <svg className="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.286L13 21l-2.286-6.857L5 12l5.714-2.286L13 3z" /></svg>,
+      Bot: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2zM9 10.5h.01M15 10.5h.01" /></svg>,
+      Wallet: () => <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
+    };
+
+    // Global fetch helper
+    async function apiFetch(endpoint, options = {}) {
+      const token = localStorage.getItem('token');
+      const headers = {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      const response = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
+      if (response.status === 401) {
+        localStorage.removeItem('token');
+        window.location.reload();
+        throw new Error('Session expired');
+      }
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.detail || 'API operation failed');
+      }
+      return response.json().catch(() => ({}));
+    }
+
+    function App() {
+      const [token, setToken] = useState(localStorage.getItem('token'));
+      const [user, setUser] = useState(null);
+      const [activeTab, setActiveTab] = useState('dashboard');
+      const [darkMode, setDarkMode] = useState(localStorage.getItem('theme') === 'dark');
+      const [notifications, setNotifications] = useState([]);
+      const [notifOpen, setNotifOpen] = useState(false);
+      
+      // Global Shared Cash Flow records
+      const [incomes, setIncomes] = useState([]);
+      const [expenses, setExpenses] = useState([]);
+      const [budgets, setBudgets] = useState([]);
+      const [savings, setSavings] = useState([]);
+      const [bills, setBills] = useState([]);
+      const [insights, setInsights] = useState(null);
+      
+      const [loading, setLoading] = useState(false);
+
+      // Manage Theme toggle
+      useEffect(() => {
+        if (darkMode) {
+          document.documentElement.classList.add('dark');
+          localStorage.setItem('theme', 'dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+          localStorage.setItem('theme', 'light');
+        }
+      }, [darkMode]);
+
+      // Restore user session
+      useEffect(() => {
+        if (token) {
+          apiFetch('/api/auth/profile')
+            .then(data => {
+              setUser(data);
+              fetchGlobalData();
+            })
+            .catch(() => {
+              setToken(null);
+              localStorage.removeItem('token');
+            });
+        }
+      }, [token]);
+
+      const fetchGlobalData = async () => {
+        try {
+          const [inc, exp, bud, sav, bil, notif, ins] = await Promise.all([
+            apiFetch('/api/incomes'),
+            apiFetch('/api/expenses'),
+            apiFetch('/api/budgets'),
+            apiFetch('/api/savings-goals'),
+            apiFetch('/api/bills'),
+            apiFetch('/api/notifications'),
+            apiFetch('/api/ai/dashboard-insights').catch(() => null)
+          ]);
+          setIncomes(inc);
+          setExpenses(exp);
+          setBudgets(bud);
+          setSavings(sav);
+          setBills(bil);
+          setNotifications(notif);
+          setInsights(ins);
+        } catch (err) {
+          console.error(err);
+        }
+      };
+
+      // Periodic check for new insights or warnings
+      useEffect(() => {
+        if (token) {
+          const interval = setInterval(() => {
+            fetchGlobalData();
+          }, 15000);
+          return () => clearInterval(interval);
+        }
+      }, [token]);
+
+      const logout = () => {
+        localStorage.removeItem('token');
+        setToken(null);
+        setUser(null);
+      };
+
+      if (!token) {
+        return <AuthGate onAuthSuccess={(t) => setToken(t)} />;
+      }
+
+      const unreadNotif = notifications.filter(n => !n.is_read).length;
+
+      return (
+        <div className={`min-h-screen flex ${darkMode ? 'dark bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-800'}`}>
+          
+          {/* SIDEBAR */}
+          <aside className="w-64 bg-slate-950 text-slate-100 flex flex-col shrink-0 border-r border-slate-800 print-hidden">
+            <div className="h-16 flex items-center gap-2 px-6 border-b border-slate-800">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center font-bold text-white shadow shadow-emerald-500/50">
+                $
+              </div>
+              <span className="font-extrabold text-md tracking-wide">SmartFinance AI</span>
+            </div>
+
+            <nav className="flex-1 p-4 space-y-1.5">
+              {[
+                { id: 'dashboard', name: 'Dashboard', icon: Icons.Dashboard },
+                { id: 'transactions', name: 'Transactions', icon: Icons.Transactions },
+                { id: 'budgets', name: 'Budgets', icon: Icons.Budgets },
+                { id: 'savings', name: 'Savings Goals', icon: Icons.Savings },
+                { id: 'bills', name: 'Bills & Reminders', icon: Icons.Bills },
+                { id: 'reports', name: 'Reports Analytics', icon: Icons.Reports },
+                { id: 'chat', name: 'AI Finance Chat', icon: Icons.Chat },
+                { id: 'profile', name: 'Profile Settings', icon: Icons.Profile }
+              ].map(item => {
+                const ActiveIcon = item.icon;
+                const isSelected = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-semibold transition ${
+                      isSelected 
+                        ? 'bg-gradient-to-r from-blue-600 to-emerald-600 text-white shadow-lg' 
+                        : 'text-slate-400 hover:text-slate-100 hover:bg-slate-900'
+                    }`}
+                  >
+                    <ActiveIcon />
+                    <span>{item.name}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="p-4 border-t border-slate-800">
+              <button 
+                onClick={logout} 
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-semibold text-slate-400 hover:text-rose-400 hover:bg-rose-950/20 transition"
+              >
+                <Icons.LogOut />
+                <span>Logout</span>
+              </button>
+            </div>
+          </aside>
+
+          {/* MAIN PAGE CONTAINER */}
+          <div className="flex-1 flex flex-col min-w-0">
+            {/* Header */}
+            <header className="h-16 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-6 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md sticky top-0 z-40 print-hidden">
+              <h2 className="font-extrabold text-sm capitalize">{activeTab} Panel</h2>
+              
+              <div className="flex items-center gap-4">
+                {/* Theme Toggle */}
+                <button 
+                  onClick={() => setDarkMode(!darkMode)}
+                  className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                >
+                  {darkMode ? <Icons.Sun /> : <Icons.Moon />}
+                </button>
+
+                {/* Notifications Panel */}
+                <div className="relative">
+                  <button 
+                    onClick={() => setNotifOpen(!notifOpen)}
+                    className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition relative"
+                  >
+                    <Icons.Bell />
+                    {unreadNotif > 0 && <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-emerald-500 rounded-full" />}
+                  </button>
+                  {notifOpen && (
+                    <NotificationsDropdown 
+                      notifications={notifications} 
+                      onClose={() => setNotifOpen(false)} 
+                      refresh={fetchGlobalData} 
+                    />
+                  )}
+                </div>
+
+                {/* User Summary */}
+                <div className="flex items-center gap-2 pl-3 border-l border-slate-200 dark:border-slate-800">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-500 to-emerald-500 flex items-center justify-center font-bold text-white text-xs">
+                    {user?.full_name?.charAt(0).toUpperCase() || 'U'}
+                  </div>
+                  <span className="text-xs font-bold hidden sm:inline">{user?.full_name || 'Active User'}</span>
+                </div>
+              </div>
+            </header>
+
+            {/* Content view */}
+            <main className="flex-1 p-6 overflow-y-auto w-full max-w-7xl mx-auto">
+              {activeTab === 'dashboard' && (
+                <DashboardView 
+                  incomes={incomes} 
+                  expenses={expenses} 
+                  budgets={budgets} 
+                  savings={savings} 
+                  bills={bills} 
+                  insights={insights}
+                  refresh={fetchGlobalData} 
+                  darkMode={darkMode}
+                />
+              )}
+              {activeTab === 'transactions' && (
+                <TransactionsView 
+                  incomes={incomes} 
+                  expenses={expenses} 
+                  refresh={fetchGlobalData} 
+                />
+              )}
+              {activeTab === 'budgets' && (
+                <BudgetsView 
+                  budgets={budgets} 
+                  expenses={expenses} 
+                  refresh={fetchGlobalData} 
+                />
+              )}
+              {activeTab === 'savings' && (
+                <SavingsView 
+                  goals={savings} 
+                  refresh={fetchGlobalData} 
+                />
+              )}
+              {activeTab === 'bills' && (
+                <BillsView 
+                  bills={bills} 
+                  refresh={fetchGlobalData} 
+                />
+              )}
+              {activeTab === 'reports' && (
+                <ReportsView 
+                  incomes={incomes} 
+                  expenses={expenses} 
+                />
+              )}
+              {activeTab === 'chat' && (
+                <ChatView />
+              )}
+              {activeTab === 'profile' && (
+                <ProfileView 
+                  user={user} 
+                  refresh={() => apiFetch('/api/auth/profile').then(setUser)} 
+                  darkMode={darkMode}
+                  setDarkMode={setDarkMode}
+                />
+              )}
+            </main>
+          </div>
+        </div>
+      );
+    }
+
+    /* GATEKEEPER FOR AUTHENTICATION */
+    function AuthGate({ onAuthSuccess }) {
+      const [isRegister, setIsRegister] = useState(false);
+      const [email, setEmail] = useState('');
+      const [password, setPassword] = useState('');
+      const [fullName, setFullName] = useState('');
+      const [error, setError] = useState('');
+      const [loading, setLoading] = useState(false);
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        setError('');
+        setLoading(true);
+        try {
+          if (isRegister) {
+            await apiFetch('/api/auth/register', {
+              method: 'POST',
+              body: JSON.stringify({ email, password, full_name: fullName })
+            });
+          }
+          const loginData = await apiFetch('/api/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ email, password })
+          });
+          localStorage.setItem('token', loginData.access_token);
+          onAuthSuccess(loginData.access_token);
+        } catch (err) {
+          setError(err.message || 'Authentication failed. Please verify credentials.');
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4 relative overflow-hidden">
+          <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-[120px]" />
+          <div className="absolute bottom-[-20%] right-[-10%] w-[500px] h-[500px] bg-emerald-600/10 rounded-full blur-[120px]" />
+
+          <div className="w-full max-w-md bg-slate-900/60 border border-slate-800 rounded-3xl p-8 backdrop-blur-xl shadow-2xl relative z-10 text-slate-100">
+            <div className="flex flex-col items-center mb-8">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-500 to-emerald-500 flex items-center justify-center shadow shadow-emerald-500/50 mb-3 text-white font-extrabold text-xl">$</div>
+              <h2 className="text-xl font-bold tracking-tight">{isRegister ? 'Create Account' : 'Welcome Back'}</h2>
+              <p className="text-[10px] text-slate-400 mt-1">SmartFinance AI Agentic Portal</p>
+            </div>
+
+            {error && (
+              <div className="mb-4 p-3 bg-rose-950/40 border border-rose-900/50 rounded-xl text-rose-350 text-xs">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {isRegister && (
+                <div className="space-y-1">
+                  <label className="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Full Name</label>
+                  <input required type="text" placeholder="John Doe" value={fullName} onChange={e => setFullName(e.target.value)} className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs focus:outline-none focus:border-blue-500" />
+                </div>
+              )}
+              <div className="space-y-1">
+                <label className="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Email Address</label>
+                <input required type="email" placeholder="you@example.com" value={email} onChange={e => setEmail(e.target.value)} className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs focus:outline-none focus:border-blue-500" />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Password</label>
+                <input required type="password" placeholder="••••••••" value={password} onChange={e => setPassword(e.target.value)} className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs focus:outline-none focus:border-blue-500" />
+              </div>
+
+              <button type="submit" disabled={loading} className="w-full py-3 bg-gradient-to-r from-blue-600 to-emerald-600 hover:opacity-90 text-white rounded-xl text-xs font-semibold shadow transition mt-2">
+                {loading ? 'Authenticating...' : isRegister ? 'Register & Login' : 'Access Smart Wallet'}
+              </button>
+            </form>
+
+            <button onClick={() => setIsRegister(!isRegister)} className="w-full text-center text-xs text-blue-400 hover:underline mt-6">
+              {isRegister ? 'Already have an account? Login here' : "Don't have an account? Sign up here"}
+            </button>
+            
+            <div className="mt-4 p-3.5 rounded-xl border border-slate-800 bg-slate-950/45 text-center text-[10px] text-slate-400">
+              Testing credentials: <strong className="text-white">user@test.com</strong> / <strong className="text-white">password123</strong>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* NOTIFICATIONS LIST DROPDOWN */
+    function NotificationsDropdown({ notifications, onClose, refresh }) {
+      const markRead = async (id) => {
+        await apiFetch(`/api/notifications/${id}/read`, { method: 'PUT' });
+        refresh();
+      };
+      
+      const markAllRead = async () => {
+        await apiFetch('/api/notifications/read-all', { method: 'PUT' });
+        refresh();
+      };
+
+      const unread = notifications.filter(n => !n.is_read);
+
+      return (
+        <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-950 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 z-50 py-3 text-slate-800 dark:text-slate-100">
+          <div className="flex items-center justify-between px-4 pb-2 border-b border-slate-100 dark:border-slate-800">
+            <span className="text-xs font-bold">Notifications</span>
+            {unread.length > 0 && (
+              <button onClick={markAllRead} className="text-[10px] text-blue-500 hover:underline">Mark all read</button>
+            )}
+          </div>
+          <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+            {notifications.length === 0 ? (
+              <div className="py-6 text-center text-[10px] text-slate-400">All clear!</div>
+            ) : (
+              notifications.map(n => (
+                <div key={n.id} className={`p-3 text-[11px] flex justify-between gap-2 ${n.is_read ? 'opacity-60' : 'bg-slate-50 dark:bg-slate-900/40'}`}>
+                  <div>
+                    <p className="font-medium">{n.message}</p>
+                    <span className="text-[9px] text-slate-400">{new Date(n.created_at).toLocaleTimeString()}</span>
+                  </div>
+                  {!n.is_read && (
+                    <button onClick={() => markRead(n.id)} className="text-[10px] text-emerald-500 font-bold shrink-0">Clear</button>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    /* DASHBOARD VIEW */
+    function DashboardView({ incomes, expenses, budgets, savings, bills, insights, refresh, darkMode }) {
+      const [incModal, setIncModal] = useState(false);
+      const [expModal, setExpModal] = useState(false);
+      
+      const [amount, setAmount] = useState('');
+      const [category, setCategory] = useState('Food');
+      const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+      const [desc, setDesc] = useState('');
+      const [error, setError] = useState('');
+
+      // Sum values
+      const totalInc = incomes.reduce((sum, i) => sum + i.amount, 0);
+      const totalExp = expenses.reduce((sum, e) => sum + e.amount, 0);
+      const totalSav = savings.reduce((sum, s) => sum + s.current_amount, 0);
+
+      // Month budgets
+      const currentMonth = new Date().toISOString().slice(0, 7);
+      const activeBudgets = budgets.filter(b => b.month === currentMonth);
+      const totalBudget = activeBudgets.reduce((sum, b) => sum + b.amount, 0);
+      
+      const monthExpenses = expenses.filter(e => e.date.toString().startsWith(currentMonth));
+      const totalMonthSpent = monthExpenses.reduce((sum, e) => sum + e.amount, 0);
+      const remainingBudget = Math.max(totalBudget - totalMonthSpent, 0);
+
+      const handleAddIncome = async (e) => {
+        e.preventDefault();
+        try {
+          await apiFetch('/api/incomes', {
+            method: 'POST',
+            body: JSON.stringify({ amount: parseFloat(amount), category, date, description: desc })
+          });
+          setIncModal(false);
+          setAmount(''); setDesc('');
+          refresh();
+        } catch (err) { setError(err.message); }
+      };
+
+      const handleAddExpense = async (e) => {
+        e.preventDefault();
+        try {
+          await apiFetch('/api/expenses', {
+            method: 'POST',
+            body: JSON.stringify({ amount: parseFloat(amount), category, date, description: desc })
+          });
+          setExpModal(false);
+          setAmount(''); setDesc('');
+          refresh();
+        } catch (err) { setError(err.message); }
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="flex justify-between items-center">
+            <div>
+              <h2 className="text-xl font-bold">Financial Summary</h2>
+              <p className="text-xs text-slate-400 mt-1">Multi-Agent SmartWallet Ledger</p>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => { setIncModal(true); setCategory('Salary'); }} className="px-3 py-2 bg-blue-650 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold shadow">Add Income</button>
+              <button onClick={() => { setExpModal(true); setCategory('Food'); }} className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow">Add Expense</button>
+            </div>
+          </div>
+
+          {/* Cards grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              { label: 'Total Inflow', val: totalInc, style: 'text-blue-500 bg-blue-500/10' },
+              { label: 'Total Outflow', val: totalExp, style: 'text-rose-500 bg-rose-500/10' },
+              { label: 'Total Savings', val: totalSav, style: 'text-emerald-500 bg-emerald-500/10' },
+              { label: 'Budget Remaining', val: remainingBudget, style: 'text-cyan-500 bg-cyan-500/10' }
+            ].map((c, i) => (
+              <div key={i} className="p-5 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-md flex justify-between items-center">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400">{c.label}</span>
+                  <h4 className="text-xl font-bold mt-1">${c.val.toFixed(2)}</h4>
+                </div>
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${c.style}`}>$</div>
+              </div>
+            ))}
+          </div>
+
+          {/* AI Copilot Box */}
+          <div className="p-6 rounded-2xl bg-gradient-to-br from-blue-500/10 to-emerald-500/5 border border-blue-500/20 dark:border-slate-800 shadow">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs pulse-animation">🤖</div>
+                <h3 className="text-xs font-bold text-blue-900 dark:text-blue-200 uppercase tracking-wide">AI Recommendation Agent</h3>
+              </div>
+              <span className="text-[9px] bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-350 px-2 py-0.5 rounded-full font-bold">Agents Sync Active</span>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs mb-4">
+              <div className="bg-white/80 dark:bg-slate-950/80 p-4 rounded-xl border border-slate-100 dark:border-slate-800/80">
+                <span className="text-[9px] text-slate-400 font-bold uppercase">Predicted Next Month</span>
+                <p className="text-base font-extrabold mt-1 text-slate-850 dark:text-slate-100">${(insights?.predicted_next_month_expenses || totalExp * 1.05).toFixed(2)}</p>
+              </div>
+              <div className="bg-white/80 dark:bg-slate-950/80 p-4 rounded-xl border border-slate-100 dark:border-slate-800/80 md:col-span-2">
+                <span className="text-[9px] text-slate-400 font-bold uppercase">Trend analysis</span>
+                <p className="mt-1 font-semibold text-slate-700 dark:text-slate-300 leading-relaxed">
+                  {insights?.trend_summary || 'Your cash outflow velocity is steady. Continue setup of category thresholds to monitor spikes.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800/80 text-xs">
+              <div>
+                <h5 className="text-[9px] font-bold text-slate-400 uppercase">Velocity changes reasoning</h5>
+                <p className="text-slate-650 dark:text-slate-400 mt-1 leading-relaxed">{insights?.increasing_reason || 'Calculating recent dining out and subscription trends...'}</p>
+              </div>
+              <div>
+                <h5 className="text-[9px] font-bold text-slate-400 uppercase">Cost cutting suggestions</h5>
+                <p className="text-slate-650 dark:text-slate-400 mt-1 leading-relaxed">{insights?.cost_cutting_opportunities || 'No critical warnings. Try setting a budget for entertainment and shopping.'}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Charts container */}
+          <div className="p-6 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow">
+            <h3 className="text-xs font-bold text-slate-450 uppercase mb-4">Category Expenditures</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-4">
+                {['Food', 'Shopping', 'Travel', 'Education', 'Bills', 'Entertainment', 'Health', 'Others'].map(cat => {
+                  const spent = expenses.filter(e => e.category === cat).reduce((sum, e) => sum + e.amount, 0);
+                  const pct = totalExp > 0 ? (spent / totalExp) * 100 : 0;
+                  if (spent === 0) return null;
+                  return (
+                    <div key={cat} className="space-y-1 text-xs">
+                      <div className="flex justify-between font-semibold">
+                        <span>{cat}</span>
+                        <span>${spent.toFixed(2)} ({pct.toFixed(0)}%)</span>
+                      </div>
+                      <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-900 rounded-full overflow-hidden">
+                        <div className="h-full bg-blue-600 rounded-full" style={{ width: `${pct}%` }}></div>
+                      </div>
+                    </div>
+                  );
+                })}
+                {totalExp === 0 && <p className="text-xs text-slate-400 py-6 text-center">No expenses mapped to calculate categories.</p>}
+              </div>
+              <div className="border border-slate-100 dark:border-slate-850 rounded-xl p-4 flex flex-col justify-between">
+                <span className="text-[9px] text-slate-405 font-bold uppercase">Recent ledger activities</span>
+                <div className="divide-y divide-slate-100 dark:divide-slate-850 mt-3 space-y-2 flex-1">
+                  {[...incomes.map(i=>({...i,isExp:false})), ...expenses.map(e=>({...e,isExp:true}))].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,4).map((tx,idx)=>(
+                    <div key={idx} className="flex justify-between py-2 text-xs">
+                      <div>
+                        <p className="font-semibold text-slate-705 dark:text-slate-300">{tx.description || tx.source}</p>
+                        <span className="text-[9px] text-slate-400">{tx.category} • {tx.date}</span>
+                      </div>
+                      <span className={`font-bold ${tx.isExp ? 'text-rose-500' : 'text-emerald-500'}`}>{tx.isExp ? '-' : '+'}${tx.amount.toFixed(2)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Add Modals Forms */}
+          {incModal && (
+            <ModalWrapper title="Record Inflow" onClose={() => setIncModal(false)}>
+              <form onSubmit={handleAddIncome} className="space-y-4 text-xs">
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-400">Amount ($)</label>
+                  <input required type="number" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none" />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-400">Category</label>
+                  <select value={category} onChange={e=>setCategory(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none">
+                    <option value="Salary">Salary</option>
+                    <option value="Freelance">Freelance</option>
+                    <option value="Investment">Investment</option>
+                    <option value="Gift">Gift</option>
+                    <option value="Others">Others</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-400">Date</label>
+                  <input required type="date" value={date} onChange={e=>setDate(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none" />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-400">Description</label>
+                  <input required type="text" placeholder="e.g. Salary pay" value={desc} onChange={e=>setDesc(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none" />
+                </div>
+                <button type="submit" className="w-full py-2.5 bg-blue-600 text-white rounded-lg font-bold">Save Inflow</button>
+              </form>
+            </ModalWrapper>
+          )}
+
+          {expModal && (
+            <ModalWrapper title="Record Outflow" onClose={() => setExpModal(false)}>
+              <form onSubmit={handleAddExpense} className="space-y-4 text-xs">
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-400">Amount ($)</label>
+                  <input required type="number" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none" />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-400">Category</label>
+                  <select value={category} onChange={e=>setCategory(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none">
+                    <option value="Food">Food</option>
+                    <option value="Shopping">Shopping</option>
+                    <option value="Travel">Travel</option>
+                    <option value="Education">Education</option>
+                    <option value="Bills">Bills</option>
+                    <option value="Entertainment">Entertainment</option>
+                    <option value="Health">Health</option>
+                    <option value="Others">Others (AI Auto-detect)</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-400">Date</label>
+                  <input required type="date" value={date} onChange={e=>setDate(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none" />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-bold text-slate-400">Vendor / Description</label>
+                  <input required type="text" placeholder="e.g. Wholefoods Market" value={desc} onChange={e=>setDesc(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none" />
+                </div>
+                <button type="submit" className="w-full py-2.5 bg-emerald-605 bg-emerald-600 text-white rounded-lg font-bold">Save Outflow</button>
+              </form>
+            </ModalWrapper>
+          )}
+
+        </div>
+      );
+    }
+
+    function ModalWrapper({ title, children, onClose }) {
+      return (
+        <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+            <div className="flex justify-between items-center px-5 py-3.5 border-b border-slate-100 dark:border-slate-800">
+              <span className="font-bold text-xs">{title}</span>
+              <button onClick={onClose} className="text-slate-450 hover:text-slate-600">✕</button>
+            </div>
+            <div className="p-5">{children}</div>
+          </div>
+        </div>
+      );
+    }
+
+    /* TRANSACTIONS VIEW */
+    function TransactionsView({ incomes, expenses, refresh }) {
+      const [search, setSearch] = useState('');
+      const [type, setType] = useState('all');
+      const [cat, setCat] = useState('all');
+
+      const deleteTx = async (id, isExp) => {
+        if (!confirm("Are you sure?")) return;
+        const endpoint = isExp ? `/api/expenses/${id}` : `/api/incomes/${id}`;
+        await apiFetch(endpoint, { method: 'DELETE' });
+        refresh();
+      };
+
+      const items = [
+        ...incomes.map(i=>({...i,isExp:false})),
+        ...expenses.map(e=>({...e,isExp:true}))
+      ].sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+      const filtered = items.filter(t => {
+        const txt = (t.description || t.source || '').toLowerCase().includes(search.toLowerCase());
+        const typeOk = type==='all' ? true : (type==='exp' ? t.isExp : !t.isExp);
+        const catOk = cat==='all' ? true : (t.category === cat);
+        return txt && typeOk && catOk;
+      });
+
+      const handleCSV = () => {
+        const header = ["Type", "Amount", "Category", "Date", "Description"];
+        const rows = filtered.map(t => [t.isExp?'Expense':'Income', t.amount, t.category, t.date, t.description||t.source]);
+        const content = "data:text/csv;charset=utf-8," + [header.join(','), ...rows.map(r=>r.join(','))].join('\n');
+        const link = document.createElement('a');
+        link.href = encodeURI(content);
+        link.download = "transactions.csv";
+        link.click();
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="flex justify-between items-center print-hidden">
+            <h2 className="text-lg font-bold">Ledger Log</h2>
+            <div className="flex gap-2">
+              <button onClick={handleCSV} className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold rounded-lg">Export CSV</button>
+              <button onClick={() => window.print()} className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold rounded-lg">Print Report</button>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-3 print-hidden">
+            <input type="text" placeholder="Search vendor..." value={search} onChange={e=>setSearch(e.target.value)} className="px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none" />
+            <select value={type} onChange={e=>setType(e.target.value)} className="px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none">
+              <option value="all">All Types</option>
+              <option value="inc">Inflows</option>
+              <option value="exp">Outflows</option>
+            </select>
+            <select value={cat} onChange={e=>setCat(e.target.value)} className="px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none">
+              <option value="all">All Categories</option>
+              {['Food', 'Shopping', 'Travel', 'Education', 'Bills', 'Entertainment', 'Health', 'Others', 'Salary', 'Freelance', 'Investment', 'Gift'].map(c=>(
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow overflow-hidden">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-850 font-bold uppercase text-[9px] tracking-wider text-slate-400">
+                  <th className="p-4">Type</th>
+                  <th className="p-4">Amount</th>
+                  <th className="p-4">Category</th>
+                  <th className="p-4">Date</th>
+                  <th className="p-4">Description</th>
+                  <th className="p-4 text-right print-hidden">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filtered.map(t => (
+                  <tr key={t.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/10">
+                    <td className="p-4 font-semibold text-slate-600 dark:text-slate-350">{t.isExp ? 'Expense' : 'Income'}</td>
+                    <td className={`p-4 font-bold ${t.isExp ? 'text-rose-500':'text-emerald-500'}`}>{t.isExp ? '-' : '+'}${t.amount.toFixed(2)}</td>
+                    <td className="p-4">{t.category}</td>
+                    <td className="p-4">{t.date}</td>
+                    <td className="p-4 font-medium flex items-center gap-1.5">
+                      <span>{t.description || t.source}</span>
+                      {t.is_duplicate && <span className="bg-amber-100 text-amber-705 dark:bg-amber-950/20 px-1 py-0.5 rounded text-[8px] font-bold">DUPLICATE</span>}
+                    </td>
+                    <td className="p-4 text-right print-hidden">
+                      <button onClick={() => deleteTx(t.id, t.isExp)} className="text-slate-400 hover:text-rose-500 transition">✕</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
+    /* BUDGETS VIEW */
+    function BudgetsView({ budgets, expenses, refresh }) {
+      const [amount, setAmount] = useState('');
+      const [category, setCategory] = useState('Food');
+      const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+      const [income, setIncome] = useState('3500');
+      const [recs, setRecs] = useState([]);
+      const [loading, setLoading] = useState(false);
+
+      const handleSave = async (e) => {
+        e.preventDefault();
+        await apiFetch('/api/budgets', {
+          method: 'POST',
+          body: JSON.stringify({ category, amount: parseFloat(amount), month })
+        });
+        setAmount('');
+        refresh();
+      };
+
+      const getAIRecommendations = async () => {
+        setLoading(true);
+        try {
+          const res = await apiFetch(`/api/budgets/recommend?income=${income}`);
+          setRecs(res);
+        } catch (err) { alert(err.message); }
+        finally { setLoading(false); }
+      };
+
+      const applyRec = async (cat, amt) => {
+        await apiFetch('/api/budgets', {
+          method: 'POST',
+          body: JSON.stringify({ category: cat, amount: amt, month })
+        });
+        refresh();
+      };
+
+      const active = budgets.filter(b => b.month === month);
+
+      return (
+        <div className="space-y-6">
+          <h2 className="text-lg font-bold">Budget Limits ({month})</h2>
+          
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="space-y-6">
+              {/* Form */}
+              <div className="p-5 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-md">
+                <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-3">Set Category limit</h3>
+                <form onSubmit={handleSave} className="space-y-3 text-xs">
+                  <div>
+                    <label className="font-bold text-slate-400 block mb-1">Category</label>
+                    <select value={category} onChange={e=>setCategory(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-202">
+                      {['Food', 'Shopping', 'Travel', 'Education', 'Bills', 'Entertainment', 'Health', 'Others'].map(c=>(
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-400 block mb-1">Limit ($)</label>
+                    <input required type="number" value={amount} onChange={e=>setAmount(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-850 dark:text-slate-200" />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-400 block mb-1">Month</label>
+                    <input type="month" value={month} onChange={e=>setMonth(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-850 dark:text-slate-200" />
+                  </div>
+                  <button type="submit" className="w-full py-2 bg-blue-650 bg-blue-600 text-white rounded-lg font-semibold shadow">Save Budget</button>
+                </form>
+              </div>
+
+              {/* AI Sugg */}
+              <div className="p-5 rounded-2xl bg-gradient-to-tr from-blue-500/5 to-indigo-500/10 border border-blue-500/10 dark:border-slate-800 shadow">
+                <span className="text-[10px] font-bold text-blue-505 dark:text-blue-300 block mb-2">🤖 Agent Recommendation</span>
+                <div className="flex gap-2 mb-3">
+                  <input type="number" placeholder="Income" value={income} onChange={e=>setIncome(e.target.value)} className="w-full px-2 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded" />
+                  <button onClick={getAIRecommendations} className="px-3 bg-blue-605 bg-blue-600 text-white text-xs font-semibold rounded shrink-0">{loading?'Loading':'Draft'}</button>
+                </div>
+                <div className="space-y-2 max-h-40 overflow-y-auto">
+                  {recs.map((r, i) => (
+                    <div key={i} className="flex justify-between text-xs items-center py-1">
+                      <div>
+                        <p className="font-bold">{r.category}</p>
+                        <p className="text-[9px] text-slate-400">{r.reason}</p>
+                      </div>
+                      <button onClick={() => applyRec(r.category, r.amount)} className="text-[10px] text-blue-500 font-bold">Apply ${r.amount}</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* List */}
+            <div className="lg:col-span-2 p-5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow">
+              <h3 className="text-xs font-bold text-slate-450 uppercase mb-4">Active Boundaries</h3>
+              <div className="space-y-6">
+                {active.map(b => {
+                  const spent = expenses.filter(e => e.category === b.category && e.date.toString().startsWith(month)).reduce((sum, e) => sum + e.amount, 0);
+                  const pct = Math.min((spent / b.amount) * 100, 100);
+                  const isWarn = spent >= b.amount * 0.8;
+                  const isOver = spent > b.amount;
+                  return (
+                    <div key={b.id} className="space-y-1.5 text-xs">
+                      <div className="flex justify-between font-semibold">
+                        <span>{b.category} {isOver && <span className="text-rose-500 text-[9px] font-bold">Overspend!</span>}</span>
+                        <span>${spent.toFixed(2)} / ${b.amount.toFixed(2)}</span>
+                      </div>
+                      <div className="h-2 w-full bg-slate-100 dark:bg-slate-900 rounded-full overflow-hidden">
+                        <div className={`h-full rounded-full ${isOver ? 'bg-rose-500' : (isWarn ? 'bg-amber-500':'bg-blue-600')}`} style={{ width: `${pct}%` }}></div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* SAVINGS VIEW */
+    function SavingsView({ goals, refresh }) {
+      const [name, setName] = useState('');
+      const [target, setTarget] = useState('');
+      const [current, setCurrent] = useState('0');
+      const [date, setDate] = useState('');
+      
+      const [selected, setSelected] = useState(null);
+      const [analysis, setAnalysis] = useState(null);
+      const [loading, setLoading] = useState(false);
+
+      const handleSave = async (e) => {
+        e.preventDefault();
+        await apiFetch('/api/savings-goals', {
+          method: 'POST',
+          body: JSON.stringify({ name, target_amount: parseFloat(target), current_amount: parseFloat(current), target_date: date })
+        });
+        setName(''); setTarget(''); setDate('');
+        refresh();
+      };
+
+      const getSavingsAdvice = async (g) => {
+        setSelected(g);
+        setLoading(true);
+        try {
+          const res = await apiFetch(`/api/savings-goals/${g.id}/analyze`);
+          setAnalysis(res);
+        } catch (err) { console.error(err); }
+        finally { setLoading(false); }
+      };
+
+      return (
+        <div className="space-y-6">
+          <h2 className="text-lg font-bold">Savings Targets</h2>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="p-5 bg-white dark:bg-slate-950 border border-slate-205 dark:border-slate-800 rounded-2xl shadow">
+              <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-3">Add Target</h3>
+              <form onSubmit={handleSave} className="space-y-3 text-xs">
+                <div>
+                  <label className="font-bold text-slate-400 block mb-1">Goal Name</label>
+                  <input required type="text" placeholder="e.g. Backup Capital" value={name} onChange={e=>setName(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-805 dark:text-slate-200" />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-400 block mb-1">Target ($)</label>
+                  <input required type="number" value={target} onChange={e=>setTarget(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-805 dark:text-slate-200" />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-400 block mb-1">Current ($)</label>
+                  <input required type="number" value={current} onChange={e=>setCurrent(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-850 dark:text-slate-200" />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-400 block mb-1">Target Date</label>
+                  <input required type="date" value={date} onChange={e=>setDate(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-850 dark:text-slate-200" />
+                </div>
+                <button type="submit" className="w-full py-2 bg-blue-600 text-white rounded-lg font-semibold shadow">Save Goal</button>
+              </form>
+            </div>
+
+            <div className="lg:col-span-2 space-y-6">
+              <div className="p-5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow">
+                <h3 className="text-xs font-bold text-slate-400 uppercase mb-4">Your goals</h3>
+                <div className="space-y-4">
+                  {goals.map(g => {
+                    const pct = Math.min((g.current_amount / g.target_amount) * 100, 100);
+                    return (
+                      <div key={g.id} onClick={() => getSavingsAdvice(g)} className={`p-4 rounded-xl border transition cursor-pointer ${selected?.id === g.id ? 'border-blue-500 bg-blue-550/5':'border-slate-200 dark:border-slate-800'}`}>
+                        <div className="flex justify-between text-xs font-bold mb-1">
+                          <span>{g.name}</span>
+                          <span>${g.current_amount} / ${g.target_amount}</span>
+                        </div>
+                        <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-900 rounded-full overflow-hidden">
+                          <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${pct}%` }}></div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {selected && (
+                <div className="p-5 bg-gradient-to-tr from-emerald-500/5 to-blue-500/10 border border-emerald-500/10 dark:border-slate-800 rounded-2xl shadow">
+                  <span className="text-[10px] font-bold text-emerald-500 block mb-3">🤖 Savings advisor assessment: {selected.name}</span>
+                  {loading ? <p className="text-xs text-slate-400">Drafting strategy...</p> : (
+                    analysis && (
+                      <div className="space-y-3 text-xs">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="p-3 bg-white dark:bg-slate-950 rounded-xl border border-slate-100 dark:border-slate-800">
+                            <span className="text-[9px] text-slate-400 uppercase block font-bold">Suggested Savings / Mo</span>
+                            <p className="text-base font-extrabold mt-0.5">${analysis.monthly_savings_target}</p>
+                          </div>
+                          <div className="p-3 bg-white dark:bg-slate-950 rounded-xl border border-slate-100 dark:border-slate-800">
+                            <span className="text-[9px] text-slate-400 uppercase block font-bold">Est. Duration</span>
+                            <p className="text-base font-extrabold mt-0.5">{analysis.timeline_months} months</p>
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="font-bold text-slate-400 uppercase text-[9px]">Strategies recommended</p>
+                          {analysis.strategies.map((s,i)=>(
+                            <p key={i} className="text-slate-650 dark:text-slate-350">• {s}</p>
+                          ))}
+                        </div>
+                        <p className="italic text-slate-600 border-t border-slate-200 dark:border-slate-850 pt-2 text-[11px]">"{analysis.advice}"</p>
+                      </div>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* BILLS VIEW */
+    function BillsView({ bills, refresh }) {
+      const [name, setName] = useState('');
+      const [amount, setAmount] = useState('');
+      const [date, setDate] = useState('');
+      const [rec, setRec] = useState('Monthly');
+
+      const handleSave = async (e) => {
+        e.preventDefault();
+        await apiFetch('/api/bills', {
+          method: 'POST',
+          body: JSON.stringify({ name, amount: parseFloat(amount), due_date: date, recurrence: rec })
+        });
+        setName(''); setAmount(''); setDate('');
+        refresh();
+      };
+
+      const pay = async (id) => {
+        await apiFetch(`/api/bills/${id}/pay`, { method: 'PUT' });
+        refresh();
+      };
+
+      const del = async (id) => {
+        await apiFetch(`/api/bills/${id}`, { method: 'DELETE' });
+        refresh();
+      };
+
+      const unpaid = bills.filter(b => !b.is_paid);
+
+      return (
+        <div className="space-y-6">
+          <h2 className="text-lg font-bold">Bills Schedule</h2>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="p-5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow">
+              <h3 className="text-xs font-bold text-slate-800 dark:text-slate-202 mb-3">Add Reminder</h3>
+              <form onSubmit={handleSave} className="space-y-3 text-xs">
+                <div>
+                  <label className="font-bold text-slate-400 block mb-1">Bill Name</label>
+                  <input required type="text" value={name} onChange={e=>setName(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-202 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200" />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-400 block mb-1">Amount due ($)</label>
+                  <input required type="number" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-202 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200" />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-400 block mb-1">Due Date</label>
+                  <input required type="date" value={date} onChange={e=>setDate(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-202 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200" />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-400 block mb-1">Recurrence</label>
+                  <select value={rec} onChange={e=>setRec(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-202 dark:border-slate-800 rounded-lg text-slate-800 dark:text-slate-200">
+                    <option value="Once">Once</option>
+                    <option value="Weekly">Weekly</option>
+                    <option value="Monthly">Monthly</option>
+                    <option value="Yearly">Yearly</option>
+                  </select>
+                </div>
+                <button type="submit" className="w-full py-2 bg-blue-600 text-white rounded-lg font-semibold shadow">Add Bill</button>
+              </form>
+            </div>
+
+            <div className="lg:col-span-2 p-5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow">
+              <h3 className="text-xs font-bold text-slate-400 uppercase mb-4">Unpaid utilities</h3>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {unpaid.map(b => (
+                  <div key={b.id} className="py-3 flex justify-between items-center text-xs">
+                    <div>
+                      <p className="font-bold">{b.name}</p>
+                      <p className="text-[9px] text-slate-400">Due: {b.due_date} • {b.recurrence}</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-bold">${b.amount}</span>
+                      <button onClick={() => pay(b.id)} className="px-2 py-1 bg-emerald-600 text-white text-[10px] font-bold rounded">Pay</button>
+                      <button onClick={() => del(b.id)} className="text-slate-400 hover:text-rose-500">✕</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* REPORTS VIEW */
+    function ReportsView({ incomes, expenses }) {
+      const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+
+      const monthIncomes = incomes.filter(i => i.date.toString().startsWith(month));
+      const monthExpenses = expenses.filter(e => e.date.toString().startsWith(month));
+
+      const sumInc = monthIncomes.reduce((s,i)=>s+i.amount,0);
+      const sumExp = monthExpenses.reduce((s,e)=>s+e.amount,0);
+      const savings = Math.max(sumInc - sumExp, 0);
+
+      return (
+        <div className="space-y-6">
+          <div className="flex justify-between items-center print-hidden">
+            <h2 className="text-lg font-bold">Analytics Report</h2>
+            <div className="flex gap-2">
+              <input type="month" value={month} onChange={e=>setMonth(e.target.value)} className="px-3 py-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none" />
+              <button onClick={() => window.print()} className="px-3.5 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg shadow">Print Report</button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-6">
+            <div className="p-4 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <span className="text-[10px] uppercase font-bold text-slate-400">Total Income ({month})</span>
+              <p className="text-lg font-bold mt-1 text-emerald-500">${sumInc.toFixed(2)}</p>
+            </div>
+            <div className="p-4 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <span className="text-[10px] uppercase font-bold text-slate-400">Total Expense ({month})</span>
+              <p className="text-lg font-bold mt-1 text-rose-500">${sumExp.toFixed(2)}</p>
+            </div>
+            <div className="p-4 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <span className="text-[10px] uppercase font-bold text-slate-400">Surplus Saved</span>
+              <p className="text-lg font-bold mt-1 text-blue-500">${savings.toFixed(2)}</p>
+            </div>
+          </div>
+
+          <div className="p-6 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow">
+            <h3 className="text-xs font-bold text-slate-450 uppercase mb-4">Detailed category breakdown ({month})</h3>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 dark:border-slate-800 pb-2 text-[10px] font-bold text-slate-400 uppercase">
+                  <th className="pb-3">Category</th>
+                  <th className="pb-3">Amount ($)</th>
+                  <th className="pb-3 text-right">Percentage (%)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {['Food', 'Shopping', 'Travel', 'Education', 'Bills', 'Entertainment', 'Health', 'Others'].map(c => {
+                  const amt = monthExpenses.filter(e => e.category === c).reduce((sum,e)=>sum+e.amount,0);
+                  const pct = sumExp > 0 ? (amt / sumExp) * 105 : 0;
+                  if (amt === 0) return null;
+                  return (
+                    <tr key={c} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/10">
+                      <td className="py-3 font-semibold">{c}</td>
+                      <td className="py-3 font-bold">${amt.toFixed(2)}</td>
+                      <td className="py-3 text-right text-slate-450">{pct.toFixed(0)}%</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
+    /* CHAT VIEW */
+    function ChatView() {
+      const [messages, setMessages] = useState([
+        { isBot: true, text: "Hello! I am your SmartFinance Agent. Ask me anything about your current budget limits, savings milestones, or general cost-cutting tips!" }
+      ]);
+      const [input, setInput] = useState('');
+      const [loading, setLoading] = useState(false);
+
+      const handleSend = async (e) => {
+        e.preventDefault();
+        if (!input.trim() || loading) return;
+        
+        const q = input;
+        setInput('');
+        setMessages(prev => [...prev, { isBot: false, text: q }]);
+        setLoading(true);
+
+        try {
+          const res = await apiFetch('/api/ai/chat', {
+            method: 'POST',
+            body: JSON.stringify({ question: q })
+          });
+          setMessages(prev => [...prev, { isBot: true, text: res.response }]);
+        } catch (err) {
+          setMessages(prev => [...prev, { isBot: true, text: "I apologize, I encountered an issue querying the agent nodes. Please check if your API server is running." }]);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      return (
+        <div className="max-w-3xl mx-auto flex flex-col h-[75vh] bg-white dark:bg-slate-950 border border-slate-205 dark:border-slate-800 rounded-2xl shadow overflow-hidden">
+          <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex justify-between bg-slate-50 dark:bg-slate-900">
+            <span className="font-bold text-xs">Collaborative AI Agent chat</span>
+          </div>
+
+          <div className="flex-1 p-5 overflow-y-auto space-y-3">
+            {messages.map((m,i)=>(
+              <div key={i} className={`flex items-start gap-2 max-w-[80%] ${m.isBot ? 'mr-auto' : 'ml-auto flex-row-reverse'}`}>
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${m.isBot ? 'bg-blue-600 text-white':'bg-slate-250 dark:bg-slate-800'}`}>{m.isBot ? '🤖':'U'}</div>
+                <p className={`p-3 rounded-2xl text-xs leading-relaxed ${m.isBot ? 'bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-850':'bg-blue-600 text-white'}`}>{m.text}</p>
+              </div>
+            ))}
+            {loading && <p className="text-[10px] text-slate-400">Agent thinking...</p>}
+          </div>
+
+          <form onSubmit={handleSend} className="p-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20 flex gap-2">
+            <input type="text" placeholder="Ask a question..." value={input} onChange={e=>setInput(e.target.value)} className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:border-blue-500" />
+            <button type="submit" className="px-4 bg-blue-600 text-white text-xs font-semibold rounded-xl shrink-0">Send</button>
+          </form>
+        </div>
+      );
+    }
+
+    /* PROFILE VIEW */
+    function ProfileView({ user, refresh, darkMode, setDarkMode }) {
+      const [name, setName] = useState(user?.full_name || '');
+      const [email, setEmail] = useState(user?.email || '');
+      const [msg, setMsg] = useState('');
+
+      const handleSave = async (e) => {
+        e.preventDefault();
+        await apiFetch('/api/auth/profile', {
+          method: 'PUT',
+          body: JSON.stringify({ email, full_name: name })
+        });
+        setMsg('Profile successfully updated.');
+        refresh();
+      };
+
+      return (
+        <div className="max-w-md mx-auto p-6 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow space-y-6 text-xs">
+          <h3 className="font-bold text-sm">Account details</h3>
+          {msg && <p className="p-2 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-350 rounded font-bold">{msg}</p>}
+          <form onSubmit={handleSave} className="space-y-4">
+            <div>
+              <label className="font-bold text-slate-400 block mb-1">Full Name</label>
+              <input required type="text" value={name} onChange={e=>setName(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-202 dark:border-slate-800 rounded-lg focus:outline-none" />
+            </div>
+            <div>
+              <label className="font-bold text-slate-400 block mb-1">Email</label>
+              <input required type="email" value={email} onChange={e=>setEmail(e.target.value)} className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-202 dark:border-slate-800 rounded-lg focus:outline-none" />
+            </div>
+            <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold shadow">Update Settings</button>
+          </form>
+
+          <div className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            <h4 className="font-bold text-slate-400 uppercase text-[9px]">Interface theme</h4>
+            <div className="flex justify-between items-center p-3 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl">
+              <span className="font-semibold">Dark Mode Interface</span>
+              <button onClick={() => setDarkMode(!darkMode)} className={`w-10 h-5 rounded-full relative transition ${darkMode ? 'bg-blue-605 bg-blue-600':'bg-slate-300 dark:bg-slate-800'}`}>
+                <span className={`w-3.5 h-3.5 bg-white rounded-full absolute top-0.5 transition-all ${darkMode ? 'right-0.5':'left-0.5'}`}></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App />);
+  </script>
+</body>
+</html>
